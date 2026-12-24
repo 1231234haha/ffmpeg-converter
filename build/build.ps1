@@ -71,8 +71,9 @@ function Build-One([string]$arch, [string]$define, [string]$outName) {
     Write-Host ('  OK  ' + $outName + '  ' + [math]::Round($len / 1kb) + ' KB') -ForegroundColor Green
 }
 
-Build-One 'x64' '' 'FFmpeg转换器_安装_64位.exe'
-Build-One 'x86' 'X86' 'FFmpeg转换器_安装_32位.exe'
+# 用 ASCII 文件名，保证 GitHub Release / 各种 CDN 不把中文名改写掉
+Build-One 'x64' '' 'FFmpegConverter-Setup-x64.exe'
+Build-One 'x86' 'X86' 'FFmpegConverter-Setup-x86.exe'
 
 Write-Host ''
 Write-Host ('输出目录：' + $OutDir) -ForegroundColor Yellow

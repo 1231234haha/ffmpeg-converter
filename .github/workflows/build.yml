@@ -24,14 +24,14 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo('dist\FFmpeg转换器_安装_64位.exe').FileVersion
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo('dist\FFmpegConverter-Setup-x64.exe').FileVersion
           $short = ($v -split '\.')[0] + '.' + ($v -split '\.')[1]
           "version=$short" >> $env:GITHUB_OUTPUT
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: FFmpeg转换器-v${{ steps.ver.outputs.version }}
+          name: FFmpegConverter-v${{ steps.ver.outputs.version }}
           path: dist/*.exe
           retention-days: 14
 
@@ -47,7 +47,26 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/FFmpeg转换器_安装_64位.exe
-            dist/FFmpeg转换器_安装_32位.exe
+            dist/FFmpegConverter-Setup-x64.exe
+            dist/FFmpegConverter-Setup-x86.exe
             update.json
           generate_release_notes: true
+
+      - name: 清理同版本里命名异常的旧资产
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $keep = @('FFmpegConverter-Setup-x64.exe', 'FFmpegConverter-Setup-x86.exe', 'update.json')
+          $repo = '${{ github.repository }}'
+          $assets = gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | "\(.id)`t\(.name)"'
+          foreach ($line in $assets) {
+            if (-not $line) { continue }
+            $id, $name = $line -split "`t"
+            if ($keep -notcontains $name) {
+              Write-Host "删除多余资产：$name"
+              gh api -X DELETE "repos/$repo/releases/assets/$id"
+            }
+          }

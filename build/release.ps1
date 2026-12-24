@@ -41,8 +41,8 @@ Replace-InFile $read  '使用说明（v\d+\.\d+）' ('使用说明（v' + $Versi
 Write-Host '==> 构建' -ForegroundColor Cyan
 & (Join-Path $PSScriptRoot 'build.ps1') -OutDir $OutDir
 
-$exe64 = Join-Path $OutDir 'FFmpeg转换器_安装_64位.exe'
-$exe32 = Join-Path $OutDir 'FFmpeg转换器_安装_32位.exe'
+$exe64 = Join-Path $OutDir 'FFmpegConverter-Setup-x64.exe'
+$exe32 = Join-Path $OutDir 'FFmpegConverter-Setup-x86.exe'
 
 function Get-Sha256([string]$p) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -57,12 +57,12 @@ $obj = [ordered]@{
 }
 if ($BaseUrl) {
     $b = $BaseUrl.TrimEnd('/')
-    $obj['url64'] = $b + '/FFmpeg转换器_安装_64位.exe'
-    $obj['url32'] = $b + '/FFmpeg转换器_安装_32位.exe'
-    $obj['url']   = $b + '/FFmpeg转换器_安装_64位.exe'
+    $obj['url64'] = $b + '/FFmpegConverter-Setup-x64.exe'
+    $obj['url32'] = $b + '/FFmpegConverter-Setup-x86.exe'
+    $obj['url']   = $b + '/FFmpegConverter-Setup-x64.exe'
 }
 else {
-    $obj['url'] = 'FFmpeg转换器_安装_64位.exe'
+    $obj['url'] = 'FFmpegConverter-Setup-x64.exe'
 }
 if ($Notes) { $obj['notes'] = $Notes }
 $obj['sha256'] = Get-Sha256 $exe64

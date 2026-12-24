@@ -1,6 +1,8 @@
 {
     "version":  "2.5",
-    "url":  "FFmpeg转换器_安装_64位.exe",
+    "url64":  "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.5/FFmpegConverter-Setup-x64.exe",
+    "url32":  "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.5/FFmpegConverter-Setup-x86.exe",
+    "url":  "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.5/FFmpegConverter-Setup-x64.exe",
     "notes":  "首个开源版本：音频 10 种 / 视频 5 种 / 60 秒预览 / 托盘后台 / 联网自更新",
-    "sha256":  "56fe4f1355681ae9387d26dfe407948e7af2349f0331f04238ae521ea7270100"
+    "sha256":  "4d693a53e6db64c624408562b4b0058c38a0040efc3a48fd8d83a70eca915b74"
 }

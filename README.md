@@ -36,8 +36,8 @@
 
 | 文件 | 适用 |
 |---|---|
-| `FFmpeg转换器_安装_64位.exe` | Win7 64 位 / Win8 / Win10 / Win11（绝大多数电脑） |
-| `FFmpeg转换器_安装_32位.exe` | 32 位系统，或需要 32 位 PowerShell 的场合 |
+| `FFmpegConverter-Setup-x64.exe` | Win7 64 位 / Win8 / Win10 / Win11（绝大多数电脑） |
+| `FFmpegConverter-Setup-x86.exe` | 32 位系统，或需要 32 位 PowerShell 的场合 |
 
 系统要求：**Windows 7 SP1 及以上**，自带 PowerShell 2.0 即可，无需额外运行库。
 
@@ -70,8 +70,8 @@
 ```json
 {
   "version": "2.6",
-  "url": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpeg转换器_安装_64位.exe",
-  "url32": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpeg转换器_安装_32位.exe",
+  "url": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
+  "url32": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x86.exe",
   "notes": "修复若干小问题",
   "sha256": "可选，64 位十六进制"
 }
@@ -89,7 +89,7 @@
 powershell -File "%LOCALAPPDATA%\Programs\FFmpeg转换器\转换器.ps1" -Update
 
 :: 静默覆盖安装并自动启动（适合批量推送）
-FFmpeg转换器_安装_64位.exe /S /D=C:\Tools\FFmpeg转换器 /R
+FFmpegConverter-Setup-x64.exe /S /D=C:\Tools\FFmpeg转换器 /R
 ```
 
 ---
@@ -107,8 +107,8 @@ powershell -ExecutionPolicy Bypass -File build\build.ps1
 产物在 `dist\`：
 
 ```
-dist\FFmpeg转换器_安装_64位.exe
-dist\FFmpeg转换器_安装_32位.exe
+dist\FFmpegConverter-Setup-x64.exe
+dist\FFmpegConverter-Setup-x86.exe
 ```
 
 自定义输出目录：`-OutDir D:\out`。

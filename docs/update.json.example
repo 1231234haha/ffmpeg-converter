@@ -1,8 +1,8 @@
 {
   "version": "2.6",
-  "url": "https://github.com/<you>/<repo>/releases/download/v2.6/FFmpeg转换器_安装_64位.exe",
-  "url64": "https://github.com/<you>/<repo>/releases/download/v2.6/FFmpeg转换器_安装_64位.exe",
-  "url32": "https://github.com/<you>/<repo>/releases/download/v2.6/FFmpeg转换器_安装_32位.exe",
+  "url": "https://github.com/<you>/<repo>/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
+  "url64": "https://github.com/<you>/<repo>/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
+  "url32": "https://github.com/<you>/<repo>/releases/download/v2.6/FFmpegConverter-Setup-x86.exe",
   "notes": "修复若干小问题；新增联网更新",
   "sha256": "可选：64 位安装包的 sha256（小写十六进制），程序会校验，填错会拒绝安装"
 }
