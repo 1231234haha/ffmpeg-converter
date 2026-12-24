@@ -1650,6 +1650,7 @@ function Get-RemotePackage([string]$src) {
     if ($src -notmatch '\.exe(\?|$)') {
         $txt = ''
         try { $txt = Get-WebText $src 15000 } catch { $txt = '' }
+        if ($txt) { $txt = ([string]$txt).TrimStart([char]0xFEFF) }
         if ($txt) {
             $m = [regex]::Match($txt, '(?i)"?version"?\s*[:=]\s*"?v?([0-9]+(?:\.[0-9]+)*)')
             if ($m.Success) { $ver = $m.Groups[1].Value }

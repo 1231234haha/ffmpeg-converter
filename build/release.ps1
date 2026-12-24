@@ -69,7 +69,9 @@ $obj['sha256'] = Get-Sha256 $exe64
 
 $json = $obj | ConvertTo-Json -Depth 3
 $out = Join-Path $root 'update.json'
-[IO.File]::WriteAllText($out, $json, (New-Object Text.UTF8Encoding($false)))
+# 统一写成不带 BOM 的 UTF-8：有些 JSON 解析器（含老旧 PowerShell）会被 BOM 噎住
+$clean = ([string]$json).TrimStart([char]0xFEFF) -replace "`r`n", "`n"
+[IO.File]::WriteAllBytes($out, ([Text.UTF8Encoding]::new($false)).GetBytes($clean))
 
 Write-Host ''
 Write-Host "==> 完成：$out" -ForegroundColor Green
