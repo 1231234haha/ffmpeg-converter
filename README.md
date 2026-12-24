@@ -1,0 +1,173 @@
+# FFmpeg 转换器
+
+> 一个给 Windows 用的轻量格式转换小工具：**纯 PowerShell + .NET 2.0，不需要 Python / .NET 4 / 任何运行库**，Win7 SP1 起就能跑。
+> 支持音频 10 种、视频 5 种，内置 60 秒预览，可后台托盘运行，可联网自更新。
+
+![主界面](docs/screenshot-main.png)
+
+---
+
+## 特性
+
+- **开箱即用**：双击安装包，回车即装，只写当前用户目录，不需要管理员权限
+- **10 种音频格式**：MP3 / AAC(M4A) / OGG / Opus / WMA / WAV 16bit / WAV 24bit / FLAC / ALAC / AIFF
+- **5 种视频格式**：MP4 / MKV / MOV / WEBM / AVI，可选分辨率与画质
+- **60 秒预览**：选中文件直接在窗口里看前 60 秒，不用等转换完
+- **批量 + 文件夹拖放**：整个文件夹拖进窗口，自动挑出支持的音视频
+- **后台运行**：点 × 收进托盘，转换继续跑；托盘右键可退出
+- **引擎不绑定**：自动在 PATH、程序目录、`%LOCALAPPDATA%` 里找 ffmpeg；找不到可一键下载（三源可选）
+- **自检 / 修复 / 日志报告**：一键体检，缺什么补什么，每次退出留一份会话日志
+- **联网自更新**：读一个 `update.json` 就能比对版本、下载新包、原地覆盖升级并自动重启
+- **32 / 64 位双版本**：两个安装包可共存，互不影响
+
+| 安装界面 | 安装完成 |
+|---|---|
+| ![安装](docs/screenshot-installer.png) | ![完成](docs/screenshot-install-done.png) |
+
+| 设置 | 软件更新 |
+|---|---|
+| ![设置](docs/screenshot-settings.png) | ![更新](docs/screenshot-update.png) |
+
+---
+
+## 下载安装
+
+到 [Releases](../../releases) 下载对应位数的安装包：
+
+| 文件 | 适用 |
+|---|---|
+| `FFmpeg转换器_安装_64位.exe` | Win7 64 位 / Win8 / Win10 / Win11（绝大多数电脑） |
+| `FFmpeg转换器_安装_32位.exe` | 32 位系统，或需要 32 位 PowerShell 的场合 |
+
+系统要求：**Windows 7 SP1 及以上**，自带 PowerShell 2.0 即可，无需额外运行库。
+
+装完桌面上会有图标；开始菜单里是一个文件夹（主程序 / 使用说明 / 卸载）。
+第一次打开会自动弹出「使用指南」。
+
+> 不想安装？把 `src\` 里的 `转换器.ps1`、`启动转换器.bat`、`卸载.ps1.in`（重命名为 `卸载.ps1`）拷到一个文件夹，双击 `启动转换器.bat` 就是绿色版。
+
+---
+
+## 支持的格式
+
+**音频**：mp3 / m4a(aac) / ogg(vorbis) / opus / wma / wav(pcm_s16le) / wav(pcm_s24le) / flac / m4a(alac) / aiff
+**视频**：mp4(h264+aac) / mkv(h264+aac) / mov(h264+aac) / webm(vp9+opus) / avi(mpeg4+mp3)
+
+音质、采样率、声道可单独指定；视频可选 2160p…360p 与画质档位；默认保留原标签/元数据。
+
+> WEBM 走 `libvpx-vp9`，所以引擎必须是带 libvpx 的构建（gyan.dev / BtbN 全量包都带）。
+
+---
+
+## 软件更新（可选，默认不联网）
+
+程序里 `设置 → 软件更新` 填一个「更新源」，三种都认：
+
+1. `update.json` 的网址（推荐）
+2. 某个安装包的直链
+3. 共享文件夹 / 本地文件夹
+
+```json
+{
+  "version": "2.6",
+  "url": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpeg转换器_安装_64位.exe",
+  "url32": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpeg转换器_安装_32位.exe",
+  "notes": "修复若干小问题",
+  "sha256": "可选，64 位十六进制"
+}
+```
+
+点「检查更新」或托盘右键「检查软件更新」→ 比版本 → 下载（带进度、可取消、失败自动换 curl 通道）→ 静默覆盖安装 → 自动重开。
+`url64` / `url32` 会按当前位数自动挑，只写 `url` 也行。填了 `sha256` 会校验，不一致直接丢弃。
+
+也可以关掉联网：更新源留空即可，此时程序不发任何网络请求（引擎也是本机找）。
+
+命令行：
+
+```bat
+:: 启动后直接检查更新
+powershell -File "%LOCALAPPDATA%\Programs\FFmpeg转换器\转换器.ps1" -Update
+
+:: 静默覆盖安装并自动启动（适合批量推送）
+FFmpeg转换器_安装_64位.exe /S /D=C:\Tools\FFmpeg转换器 /R
+```
+
+---
+
+## 从源码构建
+
+只需要 Windows 自带的 .NET Framework（csc.exe），**不用装 Visual Studio、不用 NuGet**：
+
+```powershell
+git clone https://github.com/1231234haha/ffmpeg-converter.git
+cd <repo>
+powershell -ExecutionPolicy Bypass -File build\build.ps1
+```
+
+产物在 `dist\`：
+
+```
+dist\FFmpeg转换器_安装_64位.exe
+dist\FFmpeg转换器_安装_32位.exe
+```
+
+自定义输出目录：`-OutDir D:\out`。
+
+发版（改版本号 + 构建 + 生成 update.json + 算 sha256）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\release.ps1 -Version 2.6 -BaseUrl https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6
+```
+
+也可以直接用 GitHub Actions：推一个 `v*` 标签，`.github/workflows/build.yml` 会自动构建两个 exe 并附加到 Release。
+
+---
+
+## 项目结构
+
+```
+.
+├─ src/
+│  ├─ Setup.cs          # 安装器（C#，内嵌下面几个文件作为一个 exe）
+│  ├─ 转换器.ps1        # 主程序（PowerShell + WinForms 自绘 UI）
+│  ├─ 启动转换器.bat    # 绿色版启动入口
+│  ├─ 使用说明.txt      # 随程序安装的说明
+│  └─ 卸载.ps1.in       # 卸载脚本模板
+├─ build/
+│  ├─ build.ps1         # 构建两个安装包
+│  └─ release.ps1       # 发版：改版本号 + 构建 + 生成 update.json
+├─ docs/                # 截图与 update.json 示例
+└─ dist/                # 构建产物（不入库）
+```
+
+### 实现要点
+
+- **UI 全部自绘**：圆角卡片、自绘按钮与进度条，`AutoScaleMode=None` + 手动按 DPI 缩放，150% 缩放下不发虚
+- **兼容性**：目标 .NET 2.0 / C# 2 语法（`System.Management` 找进程、WinForms NotifyIcon），Win7 原生可跑
+- **安装器**：单文件 exe，内嵌 `转换器.ps1` 等资源；检测已装版本（含相同版本）→ 弹窗问「覆盖升级 / 覆盖安装」；覆盖前自动关掉运行中的实例
+- **自更新**：版本号写在 exe 的文件版本里（`2.5.0.0`），主程序用 `FileVersionInfo` 读取比对
+
+---
+
+## 常见问题
+
+**双击没反应？**
+用 `启动转换器.bat` 跑一次看报错；Win7 上若提示脚本被禁止：
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+**提示"没有找到 FFmpeg"？**
+点「自检 · 修复」→「一键修复」；或点「FFmpeg 引擎」下载（国内镜像 / gyan.dev / BtbN 三选一）。
+
+**能商用吗？**
+本项目代码是 MIT；它调用的 FFmpeg 由你自己安装，FFmpeg 的许可以其官方说明为准（LGPL/GPL，取决于构建）。
+
+---
+
+## 许可
+
+[MIT](LICENSE) © FFmpeg 转换器 contributors
+
+本项目与 FFmpeg 官方无隶属关系，仅调用用户本机已安装的 ffmpeg 可执行文件。

@@ -1,0 +1,46 @@
+﻿param([switch]$Silent)
+if (-not $Silent.IsPresent -and $env:FFC_SILENT -eq '1') { $Silent = $true }
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -AssemblyName System.Windows.Forms
+
+$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$AppName = '@@NAME@@'
+$RegKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\@@REG@@'
+
+# 结束正在运行的本程序
+Get-Process powershell -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowTitle -eq $AppName } |
+    Stop-Process -Force
+
+# 快捷方式
+$links = @(
+    (Join-Path ([Environment]::GetFolderPath('Desktop')) ($AppName + '.lnk')),
+    (Join-Path $env:APPDATA ('Microsoft\Windows\Start Menu\Programs\' + $AppName + '.lnk')),
+    (Join-Path $env:PUBLIC ('Desktop\' + $AppName + '.lnk'))
+)
+foreach ($l in $links) { if (Test-Path -LiteralPath $l) { Remove-Item -LiteralPath $l -Force } }
+
+# 开始菜单文件夹
+$smFolder = Join-Path ([Environment]::GetFolderPath('Programs')) $AppName
+if (Test-Path -LiteralPath $smFolder) { Remove-Item -LiteralPath $smFolder -Recurse -Force }
+
+# 卸载注册项
+Remove-Item $RegKey -Recurse -Force
+
+# 日志与已下载引擎（两个版本共用）
+$data = Join-Path $env:LOCALAPPDATA 'FFmpeg转换器'
+$delData = $false
+if (-not $Silent -and (Test-Path -LiteralPath $data)) {
+    $r = [System.Windows.Forms.MessageBox]::Show(
+        ("是否同时删除日志和下载过的 FFmpeg 引擎？`n`n" + $data + "`n`n（32 位版与 64 位版共用这份数据，选「否」可保留）"),
+        '卸载 ' + $AppName, 'YesNo', 'Question')
+    if ($r -eq 'Yes') { $delData = $true }
+}
+if ($delData) { Remove-Item -LiteralPath $data -Recurse -Force }
+
+if (-not $Silent) {
+    [void][System.Windows.Forms.MessageBox]::Show('已卸载完成。', $AppName)
+}
+
+# 延迟自删除安装目录
+Start-Process -FilePath $env:ComSpec -ArgumentList ('/c timeout /t 2 >nul & rd /s /q "' + $dir + '"') -WindowStyle Hidden

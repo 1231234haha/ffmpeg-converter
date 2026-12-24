@@ -1,0 +1,16 @@
+# 构建产物
+dist/
+*.exe
+*.pdb
+
+# 本地临时
+*.rsp
+*.log
+%TEMP%
+update.local.json
+
+# 编辑器
+.vs/
+.vscode/
+.idea/
+*.user
