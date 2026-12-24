@@ -59,12 +59,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = '${{ github.ref_name }}'
-          $keep = @('FFmpegConverter-Setup-x64.exe', 'FFmpegConverter-Setup-x86.exe', 'update.json')
           $repo = '${{ github.repository }}'
+          $keep = @('FFmpegConverter-Setup-x64.exe', 'FFmpegConverter-Setup-x86.exe', 'update.json')
           $assets = gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | "\(.id)`t\(.name)"'
-          foreach ($line in $assets) {
+          foreach ($raw in $assets) {
+            $line = ($raw -as [string]).Trim()
             if (-not $line) { continue }
-            $id, $name = $line -split "`t"
+            $parts = $line.Split("`t")
+            if ($parts.Count -lt 2) { continue }
+            $id = $parts[0].Trim()
+            $name = $parts[1].Trim()
+            if (-not $id -or -not $name) { continue }
             if ($keep -notcontains $name) {
               Write-Host "删除多余资产：$name"
               gh api -X DELETE "repos/$repo/releases/assets/$id"
