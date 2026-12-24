@@ -1392,7 +1392,10 @@ function Get-CfgPath {
 }
 
 function Load-Cfg {
-    $c = @{ MinToTray = $true; Notify = $true; AutoCheck = $false; AutoUpd = $false; UpdateSrc = '' }
+    # 默认更新源：本项目 GitHub Release 里最新一版的 update.json。
+    # 只在用户主动点「检查更新」或勾了「启动时自动检查」时才会联网。
+    $c = @{ MinToTray = $true; Notify = $true; AutoCheck = $false; AutoUpd = $false
+            UpdateSrc = 'https://github.com/1231234haha/ffmpeg-converter/releases/latest/download/update.json' }
     try {
         $p = Get-CfgPath
         if (Test-Path -LiteralPath $p) {
