@@ -7,6 +7,22 @@
 
 ---
 
+## 这是个什么东西
+
+市面上的格式转换器，要么收费、要么带水印，要么得先装一堆运行库，还有不少在老机器（Win7、4G 内存）上直接打不开。
+
+这个小工具想解决的就这么几件事：**装完就能用、界面干净、转换免费、老电脑也跑得动**。
+
+- 装完双击就开——不需要 Python、不需要 .NET 4、不需要管理员权限
+- 界面全部自绘，不依赖第三方控件，150% 缩放下也不发虚
+- 转换全程本地完成，不上传云端；不勾「自动检查更新」就一个网络请求都不发
+- 引擎用你自己机器上的 ffmpeg，没有的话程序里可以一键下载
+- 关掉窗口只是收进托盘，长任务不会被打断
+
+典型用法：把手机录音批量转成 mp3、把课件视频压小一点、给老设备转个兼容格式、从一段视频里抽音频——这些事不该为它付月费。
+
+---
+
 ## 特性
 
 - **开箱即用**：双击安装包，回车即装，只写当前用户目录，不需要管理员权限
@@ -102,7 +118,7 @@ FFmpegConverter-Setup-x64.exe /S /D=C:\Tools\FFmpeg转换器 /R
 
 ```powershell
 git clone https://github.com/1231234haha/ffmpeg-converter.git
-cd <repo>
+cd ffmpeg-converter
 powershell -ExecutionPolicy Bypass -File build\build.ps1
 ```
 
@@ -173,3 +189,11 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 [MIT](LICENSE) © FFmpeg 转换器 contributors
 
 本项目与 FFmpeg 官方无隶属关系，仅调用用户本机已安装的 ffmpeg 可执行文件。
+
+---
+
+## 声明
+
+本项目**全部代码与文档**——包括 `src\Setup.cs`（安装器）、`src\转换器.ps1`（主程序）、`build\` 下的构建与发版脚本、`.github\workflows\build.yml`、`使用说明.txt` 以及本 README——均由**豆包 AI 智能生成**；作者负责提出需求、逐项验收测试与发布。
+
+看懂这一条再往下用：代码是 AI 写的，作者对"跑起来对不对"负责，不对"每一行怎么来的"负责。发现 bug、想加功能，欢迎提 Issue 或 PR——MIT 协议，随便改、随便分发。
