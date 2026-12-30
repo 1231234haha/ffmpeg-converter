@@ -1818,16 +1818,11 @@ try {
 } catch { }
 
 # ---- 顶部标题区 ----
-$logo = New-Object System.Windows.Forms.Label
-$logo.Text = 'ff'
-$logo.TextAlign = 'MiddleCenter'
-$logo.Font = New-Font 15 'Bold'
-$logo.ForeColor = [System.Drawing.Color]::White
-$logo.BackColor = $script:C_ACCENT
+$logo = New-Object System.Windows.Forms.PictureBox
 $logo.Location = Pt 20 16
 $logo.Size = Sz 40 40
-$logo.Tag = @{ r = 11 }
-$logo.Add_Resize({ param($s, $e) Set-Rounded $s 11 })
+$logo.SizeMode = 'Zoom'
+try { if (Test-Path -LiteralPath $icoPath) { $logo.Image = New-Object System.Drawing.Bitmap($icoPath) } } catch { }
 $form.Controls.Add($logo)
 
 $lbTitle = New-Label 'FFmpeg 转换器' 70 14 0 -size 15.5 -style Bold

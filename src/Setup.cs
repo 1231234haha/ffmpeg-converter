@@ -330,14 +330,13 @@ class SetupForm : Form
         DoubleBuffered = true;
 
         // ---- 顶部 ----
-        Label logo = new Label();
-        logo.Text = "ff";
-        logo.TextAlign = ContentAlignment.MiddleCenter;
-        logo.Font = Ux.F(20, FontStyle.Bold);
-        logo.ForeColor = Color.White;
-        logo.BackColor = Pal.Accent;
+        PictureBox logo = new PictureBox();
         logo.Bounds = new Rectangle(22, 18, 40, 40);
-        logo.Resize += delegate { Ux.Round(logo, 11); };
+        logo.SizeMode = PictureBoxSizeMode.Zoom;
+        try {
+            byte[] icb = ReadBytes("f_ico");
+            logo.Image = new Bitmap(new MemoryStream(icb));
+        } catch { }
         Controls.Add(logo);
 
         Label t = new Label();
@@ -890,8 +889,7 @@ class SetupForm : Form
         File.WriteAllText(Path.Combine(dir, "卸载.ps1"), unin, new UTF8Encoding(true));
 
         string iconPath = Path.Combine(dir, "转换器.ico");
-        try { MakeIcon(iconPath); }
-        catch { iconPath = ""; }
+        try { WriteRes(dir, "转换器.ico", "f_ico"); } catch { iconPath = ""; }
 
         if (fresh)
         {
@@ -953,37 +951,6 @@ class SetupForm : Form
         string s = Encoding.UTF8.GetString(b);
         if (s.Length > 0 && s[0] == '\uFEFF') s = s.Substring(1);
         return s;
-    }
-
-    static void MakeIcon(string path)
-    {
-        Bitmap bmp = new Bitmap(64, 64);
-        using (Graphics g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAlias;
-            g.Clear(Color.Transparent);
-            using (GraphicsPath p = Ux.Round(new Rectangle(0, 0, 63, 63), 16))
-            using (SolidBrush br = new SolidBrush(Pal.Accent))
-            {
-                g.FillPath(br, p);
-            }
-            using (Font f = Ux.F(30, FontStyle.Bold))
-            using (SolidBrush w = new SolidBrush(Color.White))
-            using (StringFormat sf = new StringFormat())
-            {
-                sf.Alignment = StringAlignment.Center;
-                sf.LineAlignment = StringAlignment.Center;
-                g.DrawString("ff", f, w, new RectangleF(0, 0, 64, 64), sf);
-            }
-        }
-        IntPtr h = bmp.GetHicon();
-        using (Icon ico = Icon.FromHandle(h))
-        using (FileStream fs = File.Create(path))
-        {
-            ico.Save(fs);
-        }
-        bmp.Dispose();
     }
 
     static void MakeLink(string lnk, string target, string args, string workdir, string icon, string desc)

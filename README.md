@@ -3,6 +3,10 @@
 > 一个给 Windows 用的轻量格式转换小工具：**纯 PowerShell + .NET 2.0，不需要 Python / .NET 4 / 任何运行库**，Win7 SP1 起就能跑。
 > 支持音频 10 种、视频 5 种，内置 60 秒预览，可后台托盘运行，可联网自更新。
 
+<p align="center">
+  <img src="docs/icon/icon-256.png" width="96" alt="FFmpeg 转换器图标">
+</p>
+
 ![主界面](docs/screenshot-main.png)
 
 ---
@@ -148,13 +152,17 @@ powershell -ExecutionPolicy Bypass -File build\release.ps1 -Version 2.6 -BaseUrl
 ├─ src/
 │  ├─ Setup.cs          # 安装器（C#，内嵌下面几个文件作为一个 exe）
 │  ├─ 转换器.ps1        # 主程序（PowerShell + WinForms 自绘 UI）
+│  ├─ 转换器.ico        # 多分辨率应用图标（16/20/24/32/40/48/64/128/256）
 │  ├─ 启动转换器.bat    # 绿色版启动入口
 │  ├─ 使用说明.txt      # 随程序安装的说明
 │  └─ 卸载.ps1.in       # 卸载脚本模板
 ├─ build/
 │  ├─ build.ps1         # 构建两个安装包
+│  ├─ make-icon.ps1     # 重新生成多分辨率图标
 │  └─ release.ps1       # 发版：改版本号 + 构建 + 生成 update.json
-├─ docs/                # 截图与 update.json 示例
+├─ docs/
+│  ├─ icon/             # 各尺寸图标预览 PNG
+│  └─ 截图与 update.json 示例
 └─ dist/                # 构建产物（不入库）
 ```
 

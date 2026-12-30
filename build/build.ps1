@@ -14,9 +14,10 @@ $srcApp   = Join-Path $root 'src\转换器.ps1'
 $srcBat   = Join-Path $root 'src\启动转换器.bat'
 $srcRead  = Join-Path $root 'src\使用说明.txt'
 $srcUnin  = Join-Path $root 'src\卸载.ps1.in'
+$srcIco   = Join-Path $root 'src\转换器.ico'
 $srcSetup = Join-Path $root 'src\Setup.cs'
 
-foreach ($f in @($srcApp, $srcBat, $srcRead, $srcUnin, $srcSetup)) {
+foreach ($f in @($srcApp, $srcBat, $srcRead, $srcUnin, $srcIco, $srcSetup)) {
     if (-not (Test-Path -LiteralPath $f)) { throw "缺少源文件：$f" }
 }
 
@@ -53,10 +54,12 @@ function Build-One([string]$arch, [string]$define, [string]$outName) {
         ('/r:"' + (Join-Path $fwDir 'System.Management.dll') + '"'),
         ('/r:"' + (Join-Path $fwDir 'System.Drawing.dll') + '"'),
         ('/r:"' + (Join-Path $fwDir 'System.Windows.Forms.dll') + '"'),
+        ('/win32icon:"' + $srcIco + '"'),
         ('/resource:"' + $srcApp + '",f_app'),
         ('/resource:"' + $srcBat + '",f_bat'),
         ('/resource:"' + $srcRead + '",f_readme'),
         ('/resource:"' + $srcUnin + '",f_uninstd'),
+        ('/resource:"' + $srcIco + '",f_ico'),
         ('/out:"' + (Join-Path $OutDir $outName) + '"')
     )
     if ($define) { $lines = @('/define:' + $define) + $lines }
