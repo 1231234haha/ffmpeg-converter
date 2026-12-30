@@ -10,6 +10,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 public static class IconGen
 {
@@ -88,16 +89,48 @@ public static class IconGen
         return bmp;
     }
 
-    static byte[] PngBytes(Bitmap bmp)
+    // 32bpp BGRA DIB（BITMAPINFOHEADER + 像素 + AND 掩码），兼容所有 Windows 与 .NET 2.0 图标解码
+    static byte[] DibBytes(Bitmap bmp)
     {
+        int s = bmp.Width;
+        Rectangle rect = new Rectangle(0, 0, s, s);
+        BitmapData bd = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        int stride = bd.Stride;
+        byte[] px = new byte[stride * s];
+        Marshal.Copy(bd.Scan0, px, 0, px.Length);
+        bmp.UnlockBits(bd);
+
         using (MemoryStream ms = new MemoryStream())
+        using (BinaryWriter w = new BinaryWriter(ms))
         {
-            bmp.Save(ms, ImageFormat.Png);
+            w.Write((uint)40);          // biSize
+            w.Write((int)s);            // biWidth
+            w.Write((int)s * 2);        // biHeight = 图像 + 掩码
+            w.Write((ushort)1);         // biPlanes
+            w.Write((ushort)32);        // biBitCount
+            w.Write((uint)0);            // biCompression
+            w.Write((uint)0);            // biSizeImage
+            w.Write((int)0); w.Write((int)0);
+            w.Write((uint)0); w.Write((uint)0);
+
+            // 像素自下而上，BGRA
+            for (int y = s - 1; y >= 0; y--)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    int i = y * stride + x * 4;
+                    w.Write(px[i]); w.Write(px[i + 1]); w.Write(px[i + 2]); w.Write(px[i + 3]);
+                }
+            }
+
+            // AND 掩码：每行按 4 字节对齐，全 0（32bpp 已带 alpha）
+            int maskRow = (s + 31) / 32 * 4;
+            w.Write(new byte[maskRow * s]);
             return ms.ToArray();
         }
     }
 
-    // 写多分辨率 ICO：PNG 内嵌（Vista 及以上原生支持）
+    // 写多分辨率 ICO：内嵌 32bpp BMP(DIB) 条目
     public static void WriteIco(string icoPath, int[] sizes)
     {
         List<byte[]> blobs = new List<byte[]>();
@@ -106,7 +139,7 @@ public static class IconGen
         {
             using (Bitmap bmp = Render(s))
             {
-                blobs.Add(PngBytes(bmp));
+                blobs.Add(DibBytes(bmp));
                 dims.Add(s);
             }
         }
@@ -128,7 +161,7 @@ public static class IconGen
                 w.Write((byte)0);        // palette
                 w.Write((byte)0);        // reserved
                 w.Write((ushort)1);      // planes
-                w.Write((ushort)32);     // bpp
+                w.Write((ushort)32);      // bpp
                 w.Write((uint)blobs[i].Length);
                 w.Write((uint)offset);
                 offset += blobs[i].Length;
