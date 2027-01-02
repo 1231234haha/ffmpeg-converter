@@ -3,7 +3,7 @@
   "url64": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
   "url32": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x86.exe",
   "url": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
-  "notes": "2.6 轻量化：显卡编码优先（CPU 时间减半）、线程配额、低于正常优先级、进度管道；更新校验按位数分别读 sha256_64 / sha256_32",
-  "sha256_64": "5691626543269d817a28675c2775ffe2ded5b4112cf22c6d4595eb8e8c37c26d",
-  "sha256_32": "c1bf103b1cfac9d62d82b61caf07789851a991a1a05994e700a67470e56ae9e3"
+  "sha256_64": "10e6dd15e3bfa649243a783bd4cfffff7a1bbe7c74ea9ecea6b8adc7ed711822",
+  "sha256_32": "bb267d4f6c6ead43f2aed3d76b886e9d00541100a8b3a1f360331b2fbf9e9325",
+  "sha256": "10e6dd15e3bfa649243a783bd4cfffff7a1bbe7c74ea9ecea6b8adc7ed711822"
 }
