@@ -447,8 +447,11 @@ $script:PreviewLimited = $false
 $script:PreviewLimit   = 60
 $script:PlayRetry     = 0
 $script:AppDir     = $PSScriptRoot
-$script:AppVersion = '2.5'
+$script:AppVersion = '2.6'
 $script:Cfg        = $null
+$script:HwEnc      = ''      # 探测到的硬件编码器（''=没有/关闭）
+$script:HwTested   = $false
+$script:DurCache   = @{}
 $script:RealExit   = $false
 $script:DlCancel   = $false
 $script:LastDiag   = @()
@@ -574,12 +577,19 @@ function Build-ArgString {
     param(
         [string]$InFile, [string]$OutFile, [string]$FmtKey,
         [string]$Quality, [string]$RateOrRes, [string]$Channels,
-        [bool]$Overwrite, [bool]$Meta
+        [bool]$Overwrite, [bool]$Meta,
+        [int]$Threads = 0, [string]$HwEnc = ''
     )
     $f = $script:Formats[$FmtKey]
     $a = New-Object System.Collections.Generic.List[string]
     $a.Add('-hide_banner')
     $a.Add('-nostdin')
+    # 只报错、不刷每帧统计：少生成上万行 stderr，PowerShell 侧也就少解析
+    $a.Add('-loglevel'); $a.Add('error')
+    $a.Add('-nostats')
+    # 进度改走 stdout（默认每秒 0.5 次），比解析 stderr 的 time= 便宜得多
+    $a.Add('-progress'); $a.Add('pipe:1')
+    if ($Threads -gt 0) { $a.Add('-filter_threads'); $a.Add('1') }
     if ($Overwrite) { $a.Add('-y') } else { $a.Add('-n') }
     $a.Add('-i'); $a.Add('"' + $InFile + '"')
 
@@ -591,11 +601,37 @@ function Build-ArgString {
         $q = 23
         if ($script:VideoQuality.ContainsKey($Quality)) { $q = $script:VideoQuality[$Quality][$f.vcodec] }
 
-        switch ($f.vcodec) {
+        $vEnc = $f.vcodec
+        if ($HwEnc -and $f.vcodec -eq 'libx264') { $vEnc = $HwEnc }
+
+        switch ($vEnc) {
             'libx264' {
                 $a.Add('-c:v'); $a.Add('libx264')
                 $a.Add('-preset'); $a.Add('veryfast')
                 $a.Add('-crf'); $a.Add([string]$q)
+                $a.Add('-pix_fmt'); $a.Add('yuv420p')
+            }
+            'h264_qsv' {
+                $a.Add('-c:v'); $a.Add('h264_qsv')
+                $a.Add('-preset'); $a.Add('veryfast')
+                $a.Add('-global_quality'); $a.Add([string]$q)
+                $a.Add('-look_ahead'); $a.Add('0')
+                $a.Add('-pix_fmt'); $a.Add('nv12')
+            }
+            'h264_nvenc' {
+                $a.Add('-c:v'); $a.Add('h264_nvenc')
+                $a.Add('-preset'); $a.Add('p4')
+                $a.Add('-rc'); $a.Add('vbr')
+                $a.Add('-cq'); $a.Add([string]$q)
+                $a.Add('-b:v'); $a.Add('0')
+                $a.Add('-pix_fmt'); $a.Add('yuv420p')
+            }
+            'h264_amf' {
+                $a.Add('-c:v'); $a.Add('h264_amf')
+                $a.Add('-quality'); $a.Add('speed')
+                $a.Add('-rc'); $a.Add('cqp')
+                $a.Add('-qp_i'); $a.Add([string]$q)
+                $a.Add('-qp_p'); $a.Add([string]$q)
                 $a.Add('-pix_fmt'); $a.Add('yuv420p')
             }
             'libvpx-vp9' {
@@ -612,6 +648,7 @@ function Build-ArgString {
                 $a.Add('-pix_fmt'); $a.Add('yuv420p')
             }
         }
+        if ($Threads -gt 0) { $a.Add('-threads'); $a.Add([string]$Threads) }
 
         if ($RateOrRes -match '^(\d+)p$') { $a.Add('-vf'); $a.Add('scale=-2:' + $Matches[1]) }
 
@@ -644,10 +681,134 @@ function Build-ArgString {
         if ($Meta) { $a.Add('-map_metadata'); $a.Add('0') }
         if ($Meta -and $f.ext -eq 'mp3') { $a.Add('-id3v2_version'); $a.Add('3') }
         if ($f.ext -eq 'm4a') { $a.Add('-movflags'); $a.Add('+faststart') }
+        if ($Threads -gt 0) { $a.Add('-threads'); $a.Add([string]$Threads) }
     }
 
     $a.Add('"' + $OutFile + '"')
     return ($a -join ' ')
+}
+
+# ---------------------------------------------------------------- 轻量化：线程 / 显卡 / 时长
+# 线程配额：0 = 让 ffmpeg 自己决定（跑满所有核心）
+function Get-ThreadQuota {
+    $mode = [string]$script:Cfg.Threads
+    switch ($mode) {
+        'all' { return 0 }
+        '1'   { return 1 }
+        '2'   { return 2 }
+        '4'   { return 4 }
+    }
+    if (-not $script:Cfg.LowPower) { return 0 }
+    $cores = [Environment]::ProcessorCount
+    $h = [int][math]::Floor($cores / 2)
+    if ($cores -gt 2 -and $h -lt 2) { $h = 2 }
+    if ($h -lt 1) { $h = 1 }
+    return $h
+}
+
+# 真跑一次 0.2 秒空编码：有的 ffmpeg 构建会把 nvenc/qsv 列出来，但这台机器上根本跑不动
+function Test-HwEncoder([string]$name) {
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $script:ffmpeg
+        $psi.Arguments = '-hide_banner -loglevel error -f lavfi -i nullsrc=s=160x120:d=0.2 -c:v ' + $name + ' -f null -'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardError = $true
+        $psi.RedirectStandardOutput = $true
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $ok = $p.WaitForExit(8000)
+        if (-not $ok) { try { $p.Kill() } catch { }; return $false }
+        return ($p.ExitCode -eq 0)
+    } catch { return $false }
+}
+
+function Detect-HwEncoder {
+    if ($script:HwTested) { return $script:HwEnc }
+    $script:HwTested = $true
+    $script:HwEnc = ''
+    if (-not $script:Cfg.HwAccel) { return '' }
+    if (-not $script:ffmpeg) { return '' }
+    foreach ($enc in @('h264_qsv', 'h264_nvenc', 'h264_amf')) {
+        if (Test-HwEncoder $enc) { $script:HwEnc = $enc; break }
+    }
+    return $script:HwEnc
+}
+
+# 取媒体时长（秒），进度百分比要用；同一个文件只探测一次
+function Get-DurationSec([string]$path) {
+    if ($script:DurCache.ContainsKey($path)) { return $script:DurCache[$path] }
+    $sec = 0.0
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $script:ffmpeg
+        $psi.Arguments = '-hide_banner -i "' + $path + '"'
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardError = $true
+        $psi.RedirectStandardOutput = $true
+        try { $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8 } catch { }
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $txt = $p.StandardError.ReadToEnd()
+        [void]$p.WaitForExit(6000)
+        $m = [regex]'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)'.Match($txt)
+        if ($m.Success) {
+            $sec = [double]$m.Groups[1].Value * 3600 + [double]$m.Groups[2].Value * 60 + [double]$m.Groups[3].Value
+        }
+    } catch { }
+    $script:DurCache[$path] = $sec
+    return $sec
+}
+
+# 跑一次 ffmpeg：进度走 stdout（-progress），UI 每 200ms 才泵一次消息
+function Invoke-FFmpegConvert {
+    param([string]$argStr, [double]$dur, [bool]$belowNormal)
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $script:ffmpeg
+    $psi.Arguments = $argStr
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardError = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.CreateNoWindow = $true
+    $psi.WorkingDirectory = Split-Path -Parent $script:ffmpeg
+    try { $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8 } catch { }
+
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    if ($belowNormal) {
+        try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { }
+    }
+
+    $outR = $proc.StandardOutput
+    $thr = [Diagnostics.Stopwatch]::StartNew()
+    $pct = -1
+    $rxP = [regex]'^out_time_(?:us|ms)=(\d+)'
+
+    while (-not $proc.HasExited) {
+        if ($script:Cancel) { try { $proc.Kill() } catch { }; break }
+        $line = $null
+        try { $line = $outR.ReadLine() } catch { $line = $null }
+        if ($null -ne $line) {
+            $m = $rxP.Match($line)
+            if ($m.Success -and $dur -gt 0) {
+                $cur = [double]$m.Groups[1].Value / 1000000.0
+                $np = [int][math]::Min(99, [math]::Max(0, ($cur / $dur) * 100))
+                if ($np -ne $pct) { $pct = $np; try { $pb.Value = $np } catch { } }
+            }
+        }
+        else { Start-Sleep -Milliseconds 20 }
+        if ($thr.ElapsedMilliseconds -ge 200) {
+            $thr.Reset(); $thr.Start()
+            [System.Windows.Forms.Application]::DoEvents()
+        }
+    }
+
+    [void]$proc.WaitForExit()
+    $errText = ''
+    try { $errText = $proc.StandardError.ReadToEnd() } catch { }
+    $code = -99
+    try { $code = $proc.ExitCode } catch { }
+    return @{ Code = $code; Err = $errText }
 }
 
 # ---------------------------------------------------------------- 联网
@@ -1395,6 +1556,7 @@ function Load-Cfg {
     # 默认更新源：本项目 GitHub Release 里最新一版的 update.json。
     # 只在用户主动点「检查更新」或勾了「启动时自动检查」时才会联网。
     $c = @{ MinToTray = $true; Notify = $true; AutoCheck = $false; AutoUpd = $false
+            LowPower = $true; HwAccel = $true; Threads = 'half'
             UpdateSrc = 'https://github.com/1231234haha/ffmpeg-converter/releases/latest/download/update.json' }
     try {
         $p = Get-CfgPath
@@ -1405,6 +1567,7 @@ function Load-Cfg {
                     $k = $line.Substring(0, $i).Trim()
                     $v = $line.Substring($i + 1).Trim()
                     if ($k -eq 'UpdateSrc') { $c.UpdateSrc = $v }
+                    elseif ($k -eq 'Threads') { if ($v) { $c.Threads = $v } }
                     elseif ($c.ContainsKey($k)) { $c[$k] = ($v -eq '1') }
                 }
             }
@@ -1417,11 +1580,14 @@ function Save-Cfg {
     param($c)
     try {
         $sb = New-Object System.Text.StringBuilder
-        foreach ($k in @('MinToTray', 'Notify', 'AutoCheck', 'AutoUpd')) {
+        foreach ($k in @('MinToTray', 'Notify', 'AutoCheck', 'AutoUpd', 'LowPower', 'HwAccel')) {
             $v = '0'
             if ($c[$k]) { $v = '1' }
             [void]$sb.AppendLine($k + '=' + $v)
         }
+        $t = [string]$c.Threads
+        if (-not $t) { $t = 'half' }
+        [void]$sb.AppendLine('Threads=' + $t)
         $u = [string]$c.UpdateSrc
         if ($null -eq $u) { $u = '' }
         $u = $u.Replace("`r", '').Replace("`n", '').Trim()
@@ -1456,7 +1622,7 @@ function Show-Settings {
     $dlg = New-Object System.Windows.Forms.Form
     $dlg.AutoScaleMode = 'None'
     $dlg.Text = '设置'
-    $dlg.ClientSize = Sz 560 586
+    $dlg.ClientSize = Sz 560 706
     $dlg.StartPosition = 'CenterParent'
     $dlg.FormBorderStyle = 'FixedDialog'
     $dlg.MaximizeBox = $false
@@ -1507,11 +1673,65 @@ function Show-Settings {
     $h3 = New-Label '不勾选代表完全不联网，只用本机已有的 ffmpeg' 40 154 456 -Wrap -size 8.5 -color '#9AA3B2'
     $card.Controls.Add($h3)
 
-    $trayHint = New-Label '托盘图标在任务栏右下角（可能要先点「^」展开），双击恢复窗口、右键可退出' 26 486 0 -size 8.5 -color '#9AA3B2'
+    # ---- 性能（轻量化） ----
+    $cardP = New-Card $dlg 24 300 512 128
+
+    $p1 = New-Label '性能' 18 12 0 -size 11 -style Bold
+    $cardP.Controls.Add($p1)
+    $p2 = New-Label '边用边转，不把 CPU 吃满' 88 15 0 -size 8.5 -color '#9AA3B2'
+    $cardP.Controls.Add($p2)
+
+    $ckLP = New-Object System.Windows.Forms.CheckBox
+    $ckLP.Text = '省资源模式：低于正常优先级，线程按下面的配额走'
+    $ckLP.Font = New-Font 9.5
+    $ckLP.ForeColor = $script:C_TEXT
+    $ckLP.BackColor = $script:C_CARD
+    $ckLP.AutoSize = $true
+    $ckLP.Location = Pt 18 38
+    $ckLP.Checked = [bool]$script:Cfg.LowPower
+    $cardP.Controls.Add($ckLP)
+
+    $cbThreads = New-Object System.Windows.Forms.ComboBox
+    $cbThreads.DropDownStyle = 'DropDownList'
+    $cbThreads.Font = New-Font 9
+    $cbThreads.Location = Pt 96 66
+    $cbThreads.Width = 150
+    [void]$cbThreads.Items.Add('自动（一半核心）')
+    [void]$cbThreads.Items.Add('全部核心')
+    [void]$cbThreads.Items.Add('4 线程')
+    [void]$cbThreads.Items.Add('2 线程')
+    [void]$cbThreads.Items.Add('单线程')
+    $threadsLabel = New-Label '线程配额' 18 70 70 -size 9 -color '#77808F'
+    $cardP.Controls.Add($threadsLabel)
+    switch ([string]$script:Cfg.Threads) {
+        'all' { $cbThreads.SelectedIndex = 1 }
+        '4'   { $cbThreads.SelectedIndex = 2 }
+        '2'   { $cbThreads.SelectedIndex = 3 }
+        '1'   { $cbThreads.SelectedIndex = 4 }
+        default { $cbThreads.SelectedIndex = 0 }
+    }
+    $cardP.Controls.Add($cbThreads)
+    $hThreads = New-Label ('本机 {0} 核' -f [Environment]::ProcessorCount) 250 70 120 -size 8.5 -color '#9AA3B2'
+    $cardP.Controls.Add($hThreads)
+
+    $ckHW = New-Object System.Windows.Forms.CheckBox
+    $ckHW.Text = '视频优先用显卡编码（有就用，快且省 CPU）'
+    $ckHW.Font = New-Font 9
+    $ckHW.ForeColor = $script:C_TEXT
+    $ckHW.BackColor = $script:C_CARD
+    $ckHW.AutoSize = $true
+    $ckHW.Location = Pt 18 96
+    $ckHW.Checked = [bool]$script:Cfg.HwAccel
+    $cardP.Controls.Add($ckHW)
+
+    $hHW = New-Label '显卡不可用会自动回 CPU；编码失败也会自动重试一次' 300 99 196 -Wrap -size 8.5 -color '#9AA3B2'
+    $cardP.Controls.Add($hHW)
+
+    $trayHint = New-Label '托盘图标在任务栏右下角（可能要先点「^」展开），双击恢复窗口、右键可退出' 26 616 0 -size 8.5 -color '#9AA3B2'
     $dlg.Controls.Add($trayHint)
 
     # ---- 软件更新 ----
-    $card2 = New-Card $dlg 24 302 512 168
+    $card2 = New-Card $dlg 24 440 512 168
 
     $u1 = New-Label '软件更新' 18 14 0 -size 11 -style Bold
     $card2.Controls.Add($u1)
@@ -1550,8 +1770,8 @@ function Show-Settings {
     $u4 = New-Label '网址留空=完全不联网；填 update.json 网址可联网自动下载安装，填共享文件夹也行' 158 138 340 -Wrap -size 8.5 -color '#9AA3B2'
     $card2.Controls.Add($u4)
 
-    $btnOk = New-Btn $dlg '保存' 300 516 110 40 -kind primary -Bold
-    $btnNo = New-Btn $dlg '取消' 420 516 116 40 -kind ghost
+    $btnOk = New-Btn $dlg '保存' 300 650 110 40 -kind primary -Bold
+    $btnNo = New-Btn $dlg '取消' 420 650 116 40 -kind ghost
 
     $btnNo.Add_Click({ $dlg.Close() })
     $btnOk.Add_Click({
@@ -1560,6 +1780,16 @@ function Show-Settings {
         $script:Cfg.AutoCheck = [bool]$ck3.Checked
         $script:Cfg.AutoUpd = [bool]$ckUpd.Checked
         $script:Cfg.UpdateSrc = [string]$txtUpd.Text
+        $script:Cfg.LowPower = [bool]$ckLP.Checked
+        $script:Cfg.HwAccel = [bool]$ckHW.Checked
+        switch ([int]$cbThreads.SelectedIndex) {
+            1 { $script:Cfg.Threads = 'all' }
+            2 { $script:Cfg.Threads = '4' }
+            3 { $script:Cfg.Threads = '2' }
+            4 { $script:Cfg.Threads = '1' }
+            default { $script:Cfg.Threads = 'half' }
+        }
+        $script:HwTested = $false
         Save-Cfg $script:Cfg
         Update-Log '设置已保存'
         $dlg.Close()
@@ -2341,10 +2571,12 @@ $btnStart.Add_Click({
         return
     }
 
-    $rxDur  = [regex]'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)'
-    $rxTime = [regex]'time=\s*(\d+):(\d+):(\d+(?:\.\d+)?)'
-
+    # 轻量化：先定好线程配额与编码器，整个批次沿用（失败才降级）
     $fmtKey = [string]$cmbFmt.SelectedItem
+    $threads = Get-ThreadQuota
+    $hw = ''
+    if ($script:Formats[$fmtKey].kind -eq 'video') { $hw = Detect-HwEncoder }
+
     $f0 = $script:Formats[$fmtKey]
     $files = @($lst.Items | ForEach-Object { [string]$_ })
     $total = $files.Count
@@ -2360,6 +2592,13 @@ $btnStart.Add_Click({
     else {
         Update-Log ('输出格式：{0} / 音质：{1} / 采样率：{2} / 声道：{3}' -f $fmtKey, $cmbQ.SelectedItem, $cmbR.SelectedItem, $cmbCH.SelectedItem)
     }
+    $hwText = 'CPU（libx264/libvpx）'
+    if ($hw) { $hwText = '显卡（' + $hw + '）' }
+    $thText = '自动'
+    if ($threads -gt 0) { $thText = [string]$threads + ' 线程' }
+    $prText = '正常'
+    if ($script:Cfg.LowPower) { $prText = '低于正常' }
+    Update-Log ('性能：编码 {0} / 线程 {1} / 优先级 {2}' -f $hwText, $thText, $prText)
 
     for ($i = 0; $i -lt $total; $i++) {
         if ($script:Cancel) { Update-Log '已取消剩余任务。'; break }
@@ -2390,49 +2629,35 @@ $btnStart.Add_Click({
 
             $argStr = Build-ArgString -InFile $in -OutFile $out -FmtKey $fmtKey `
                         -Quality ([string]$cmbQ.SelectedItem) -RateOrRes ([string]$cmbR.SelectedItem) `
-                        -Channels ([string]$cmbCH.SelectedItem) -Overwrite $chkOver.Checked -Meta $chkMeta.Checked
+                        -Channels ([string]$cmbCH.SelectedItem) -Overwrite $chkOver.Checked -Meta $chkMeta.Checked `
+                        -Threads $threads -HwEnc $hw
 
-            $psi = New-Object System.Diagnostics.ProcessStartInfo
-            $psi.FileName = $script:ffmpeg
-            $psi.Arguments = $argStr
-            $psi.UseShellExecute = $false
-            $psi.RedirectStandardError = $true
-            $psi.RedirectStandardOutput = $true
-            $psi.CreateNoWindow = $true
-            $psi.WorkingDirectory = Split-Path -Parent $script:ffmpeg
-            try { $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8 } catch { }
+            $durSec = Get-DurationSec $in
+            $r = Invoke-FFmpegConvert -argStr $argStr -dur $durSec -belowNormal $script:Cfg.LowPower
 
-            $proc = [System.Diagnostics.Process]::Start($psi)
-            [void]$proc.BeginOutputReadLine()
-
-            $err = $proc.StandardError
-            $dur = 0.0
-            while (-not $proc.HasExited) {
-                if ($script:Cancel) { try { $proc.Kill() } catch { }; break }
-                $line = $null
-                if (-not $err.EndOfStream) { $line = $err.ReadLine() }
-                else { Start-Sleep -Milliseconds 30 }
-
-                if ($line) {
-                    $m1 = $rxDur.Match($line)
-                    if ($m1.Success) {
-                        $dur = [double]$m1.Groups[1].Value * 3600 + [double]$m1.Groups[2].Value * 60 + [double]$m1.Groups[3].Value
-                    }
-                    $m2 = $rxTime.Match($line)
-                    if ($m2.Success -and $dur -gt 0) {
-                        $cur = [double]$m2.Groups[1].Value * 3600 + [double]$m2.Groups[2].Value * 60 + [double]$m2.Groups[3].Value
-                        $pct = [int][math]::Min(100, [math]::Max(0, ($cur / $dur) * 100))
-                        if ($pct -ne $pb.Value) { $pb.Value = $pct }
-                    }
-                    if ($line -match '(?i)(error|invalid|failed|unsupported|unknown encoder|no such file|Input #|Output #)') {
-                        Update-Log ('  ' + $line.Trim())
-                    }
-                }
-                [System.Windows.Forms.Application]::DoEvents()
+            # 显卡编码失败（驱动/型号不支持等）→ 自动退回 CPU 再跑一次
+            if ($r.Code -ne 0 -and -not $script:Cancel -and $hw) {
+                Update-Log ('  显卡编码（' + $hw + '）失败，自动改用 CPU 重试…')
+                $script:HwEnc = ''
+                $script:HwTested = $true
+                $hw = ''
+                $argStr = Build-ArgString -InFile $in -OutFile $out -FmtKey $fmtKey `
+                            -Quality ([string]$cmbQ.SelectedItem) -RateOrRes ([string]$cmbR.SelectedItem) `
+                            -Channels ([string]$cmbCH.SelectedItem) -Overwrite $chkOver.Checked -Meta $chkMeta.Checked `
+                            -Threads $threads -HwEnc ''
+                $r = Invoke-FFmpegConvert -argStr $argStr -dur $durSec -belowNormal $script:Cfg.LowPower
             }
-            $proc.WaitForExit()
-            $code = $proc.ExitCode
 
+            $code = $r.Code
+            if ($code -ne 0 -and -not $script:Cancel) {
+                $errLines = @($r.Err -split "`r?`n" | Where-Object { $_.Trim().Length -gt 0 })
+                $n = $errLines.Count
+                if ($n -gt 0) {
+                    $from = 0
+                    if ($n -gt 6) { $from = $n - 6 }
+                    for ($q = $from; $q -lt $n; $q++) { Update-Log ('  ' + $errLines[$q].Trim()) }
+                }
+            }
             if ($code -eq 0 -and (Test-Path -LiteralPath $out)) {
                 $ok++
                 $pb.Value = 100

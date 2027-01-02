@@ -41,6 +41,8 @@
 - **自检 / 修复 / 日志报告**：一键体检，缺什么补什么，每次退出留一份会话日志
 - **联网自更新**：读一个 `update.json` 就能比对版本、下载新包、原地覆盖升级并自动重启
 - **32 / 64 位双版本**：两个安装包可共存，互不影响
+- **省资源模式**（2.6 新增，默认开）：转换进程走「低于正常」优先级，线程默认只用一半核心；日志只留错误、进度走独立管道，边用电脑边转也不卡
+- **显卡编码**（2.6 新增，默认开）：有 QSV / NVENC / AMF 就交给显卡（同一段 30 秒 720p 实测：CPU 时间 16.2 秒 → 8.5 秒，四核占用率 76% → 40%）；显卡不可用或中途失败会自动回 CPU 重试
 
 | 安装界面 | 安装完成 |
 |---|---|
@@ -173,7 +175,8 @@ powershell -ExecutionPolicy Bypass -File build\release.ps1 -Version 2.6 -BaseUrl
 - **UI 全部自绘**：圆角卡片、自绘按钮与进度条，`AutoScaleMode=None` + 手动按 DPI 缩放，150% 缩放下不发虚
 - **兼容性**：目标 .NET 2.0 / C# 2 语法（`System.Management` 找进程、WinForms NotifyIcon），Win7 原生可跑
 - **安装器**：单文件 exe，内嵌 `转换器.ps1` 等资源；检测已装版本（含相同版本）→ 弹窗问「覆盖升级 / 覆盖安装」；覆盖前自动关掉运行中的实例
-- **自更新**：版本号写在 exe 的文件版本里（`2.5.0.0`），主程序用 `FileVersionInfo` 读取比对
+- **自更新**：版本号写在 exe 的文件版本里（`2.6.0.0`），主程序用 `FileVersionInfo` 读取比对
+- **省资源**：`-loglevel error -nostats` 关掉每帧刷屏，进度走 `-progress pipe:1` 由主程序自己解析；线程配额、低于正常优先级、显卡编码探测（真空跑 0.2 秒确认可用，8 秒超时）都在主程序里，失败自动回 CPU
 
 ---
 
@@ -237,6 +240,8 @@ Most converters are paid, watermarked, bundled with installers, or simply refuse
 - **Self-check / repair / log report**
 - **Online self-update** via a single `update.json`
 - **32-bit and 64-bit builds** that can coexist
+- **Low-resource mode** (new in 2.6, on by default): below-normal process priority, half the cores by default, error-only logging and a separate progress pipe — converting no longer makes the machine stutter
+- **Hardware encoding** (new in 2.6, on by default): uses QSV / NVENC / AMF when available (measured on the same 30 s 720p clip: CPU time 16.2 s → 8.5 s, four-core load 76% → 40%), with automatic CPU fallback if the GPU encoder is missing or fails
 
 ### Download
 

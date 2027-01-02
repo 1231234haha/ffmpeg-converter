@@ -11,8 +11,8 @@ using System.Windows.Forms;
 using System.Management;
 using Microsoft.Win32;
 
-[assembly: AssemblyVersion("2.5.0.0")]
-[assembly: AssemblyFileVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyFileVersion("2.6.0.0")]
 [assembly: AssemblyTitle("FFmpeg 转换器 安装程序")]
 [assembly: AssemblyProduct("FFmpeg 转换器")]
 
@@ -302,7 +302,7 @@ class SetupForm : Form
     const string Chip = "64 位";
 #endif
 
-    const string Version = "2.5";
+    const string Version = "2.6";
 
     Card cardA, cardB, cardF;
     TextBox txtDir;
