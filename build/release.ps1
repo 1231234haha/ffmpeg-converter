@@ -65,7 +65,11 @@ else {
     $obj['url'] = 'FFmpegConverter-Setup-x64.exe'
 }
 if ($Notes) { $obj['notes'] = $Notes }
-$obj['sha256'] = Get-Sha256 $exe64
+# 按位数分开给校验值：64 位程序只认 sha256_64，32 位只认 sha256_32
+$obj['sha256_64'] = Get-Sha256 $exe64
+$obj['sha256_32'] = Get-Sha256 $exe32
+# 兼容旧解析器：仍保留 x64 的 sha256
+$obj['sha256'] = $obj['sha256_64']
 
 $json = $obj | ConvertTo-Json -Depth 3
 $out = Join-Path $root 'update.json'
