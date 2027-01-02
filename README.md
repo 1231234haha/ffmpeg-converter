@@ -97,14 +97,16 @@
 {
   "version": "2.6",
   "url": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
+  "url64": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
   "url32": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x86.exe",
   "notes": "修复若干小问题",
-  "sha256": "可选，64 位十六进制"
+  "sha256_64": "可选，64 位包的 sha256",
+  "sha256_32": "可选，32 位包的 sha256"
 }
 ```
 
 点「检查更新」或托盘右键「检查软件更新」→ 比版本 → 下载（带进度、可取消、失败自动换 curl 通道）→ 静默覆盖安装 → 自动重开。
-`url64` / `url32` 会按当前位数自动挑，只写 `url` 也行。填了 `sha256` 会校验，不一致直接丢弃。
+`url64` / `url32` 会按当前位数自动挑，只写 `url` 也行。校验值按当前位数读 `sha256_64` / `sha256_32`（只写一个 `sha256` 也认），不一致直接丢弃。
 
 也可以关掉联网：更新源留空即可，此时程序不发任何网络请求（引擎也是本机找）。
 

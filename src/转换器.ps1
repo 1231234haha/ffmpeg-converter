@@ -1892,8 +1892,12 @@ function Get-RemotePackage([string]$src) {
             }
             $m = [regex]::Match($txt, '(?i)"?(?:notes|changelog|更新说明)"?\s*[:=]\s*"?([^"\r\n,}]+)')
             if ($m.Success) { $notes = $m.Groups[1].Value }
-            $m = [regex]::Match($txt, '(?i)"?sha256"?\s*[:=]\s*"?([0-9a-fA-F]{64})')
+            $m = [regex]::Match($txt, ('(?i)"?sha256_' + $arch + '"?\s*[:=]\s*"?([0-9a-fA-F]{64})'))
             if ($m.Success) { $sha = $m.Groups[1].Value.ToLower() }
+            if (-not $sha) {
+                $m = [regex]::Match($txt, '(?i)"?sha256"?\s*[:=]\s*"?([0-9a-fA-F]{64})')
+                if ($m.Success) { $sha = $m.Groups[1].Value.ToLower() }
+            }
         }
         if (-not $link) { return $null }
     }

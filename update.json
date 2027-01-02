@@ -1,8 +1,9 @@
 {
-    "version":  "2.5",
-    "url64":  "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.5/FFmpegConverter-Setup-x64.exe",
-    "url32":  "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.5/FFmpegConverter-Setup-x86.exe",
-    "url":  "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.5/FFmpegConverter-Setup-x64.exe",
-    "notes":  "首个开源版本：音频 10 种 / 视频 5 种 / 60 秒预览 / 托盘后台 / 联网自更新",
-    "sha256":  "1def7feab9f4e58f69ba9c41a6eb4460cf486fd72a776f46254f80bcd39680ab"
+  "version": "2.6",
+  "url64": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
+  "url32": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x86.exe",
+  "url": "https://github.com/1231234haha/ffmpeg-converter/releases/download/v2.6/FFmpegConverter-Setup-x64.exe",
+  "notes": "2.6 轻量化：显卡编码优先（CPU 时间减半）、线程配额、低于正常优先级、进度管道；更新校验按位数分别读 sha256_64 / sha256_32",
+  "sha256_64": "5691626543269d817a28675c2775ffe2ded5b4112cf22c6d4595eb8e8c37c26d",
+  "sha256_32": "c1bf103b1cfac9d62d82b61caf07789851a991a1a05994e700a67470e56ae9e3"
 }
